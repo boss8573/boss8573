@@ -37,17 +37,6 @@ function getBearerToken(request) {
   return match ? match[1].trim() : "";
 }
 
-function isLoopbackOrigin(origin) {
-  const value = String(origin || "").trim();
-  if (!value || value === "null") return true;
-  try {
-    const parsed = new URL(value);
-    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]";
-  } catch {
-    return false;
-  }
-}
-
 function writeJson(response, statusCode, value, extraHeaders = {}) {
   if (response.headersSent) return;
   response.writeHead(statusCode, {
@@ -148,16 +137,6 @@ class McpHttpServer {
     response.setHeader("Access-Control-Expose-Headers", "MCP-Protocol-Version, Mcp-Session-Id");
   }
 
-  rejectOrigin(request, response) {
-    const origin = String(request.headers.origin || "").trim();
-    if (isLoopbackOrigin(origin)) return false;
-    writeJson(response, 403, {
-      error: "FORBIDDEN_ORIGIN",
-      message: "Only localhost origins are allowed for the local Huice MCP server."
-    });
-    return true;
-  }
-
   rejectAuthorization(request, response) {
     if (this.isAuthorized(request)) return false;
     writeJson(response, 401, {
@@ -173,13 +152,16 @@ class McpHttpServer {
 
   async handleRequest(request, response) {
     this.setCorsHeaders(request, response);
+    // Origin is intentionally not rejected here: the server binds to the
+    // loopback interface only and every request must still carry the per-session
+    // bearer token, so a foreign origin cannot bypass authentication. Desktop
+    // MCP clients (Trae, Cursor, ...) send non-loopback Origin headers, which a
+    // loopback-only Origin check used to reject with 403.
     if (request.method === "OPTIONS") {
       response.writeHead(204);
       response.end();
       return;
     }
-    if (this.rejectOrigin(request, response)) return;
-
     let parsed;
     try {
       parsed = new URL(request.url || "/", `http://${request.headers.host || this.host}`);
@@ -416,6 +398,5 @@ module.exports = {
   DEFAULT_PATH,
   McpHttpServer,
   getBearerToken,
-  isLoopbackOrigin,
   normalizePath
 };

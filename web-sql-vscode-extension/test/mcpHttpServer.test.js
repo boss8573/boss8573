@@ -68,6 +68,25 @@ test("HTTP MCP server serves Streamable HTTP JSON-RPC with bearer auth", async (
   assert.deepEqual(calls, [{ name: "huice_query_sql", args: { sql: "SELECT 1" } }]);
 });
 
+test("HTTP MCP server accepts non-loopback origins when the bearer token is valid", async (t) => {
+  const server = new McpHttpServer({ callTool: async () => ({ ok: true }) });
+  await server.start();
+  t.after(() => server.stop());
+
+  const info = server.connectionInfo();
+  const response = await postJson(info.url, {
+    Authorization: info.authorization,
+    Origin: "https://trae.ai"
+  }, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18" }
+  });
+  assert.equal(response.response.status, 200);
+  assert.equal(response.body.result.serverInfo.name, "huice-sql-runner");
+});
+
 test("HTTP MCP server supports legacy SSE endpoint handoff", async (t) => {
   const server = new McpHttpServer({ callTool: async () => ({ ok: true }) });
   await server.start();
