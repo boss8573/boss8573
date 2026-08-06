@@ -1,0 +1,371 @@
+{
+  "name": "huice-sql-runner",
+  "displayName": "慧查 SQL Runner",
+  "description": "Huice email-login SQL runner for read-only SELECT/WITH queries; sends validated SQL to the backend without adding an outer row limit.",
+  "version": "1.1.1",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:huiceSql.sidebarView",
+    "onLanguage:sql",
+    "onCommand:huiceSql.login",
+    "onCommand:huiceSql.logout",
+    "onCommand:huiceSql.openQueryPanel",
+    "onCommand:huiceSql.runSelection",
+    "onCommand:huiceSql.runCodeLens",
+    "onCommand:huiceSql.selectConnection",
+    "onCommand:huiceSql.resolveTenantFromSelection",
+    "onCommand:huiceSql.openSettings",
+    "onView:huiceSql.resultsView",
+    "onCommand:huiceSql.copyMcpConfig",
+    "onCommand:huiceSql.showMcpConnection",
+    "onCommand:huiceSql.runActiveEditor",
+    "onCommand:huiceSql.rerunLastQuery"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "huiceSql.login",
+        "title": "慧查 SQL: 邮箱登录"
+      },
+      {
+        "command": "huiceSql.logout",
+        "title": "慧查 SQL: 退出登录"
+      },
+      {
+        "command": "huiceSql.openQueryPanel",
+        "title": "慧查 SQL: 打开边栏"
+      },
+      {
+        "command": "huiceSql.runActiveEditor",
+        "title": "慧查 SQL: 执行选中 SQL / 当前语句",
+        "icon": "$(play)"
+      },
+      {
+        "command": "huiceSql.runSelection",
+        "title": "慧查 SQL: 执行选中 SQL",
+        "icon": "$(play)"
+      },
+      {
+        "command": "huiceSql.runCodeLens",
+        "title": "慧查 SQL: 执行当前语句",
+        "icon": "$(play)"
+      },
+      {
+        "command": "huiceSql.selectConnection",
+        "title": "慧查 SQL: 选择连接"
+      },
+      {
+        "command": "huiceSql.resolveTenantFromSelection",
+        "title": "慧查 SQL: 根据选中内容查找租户并切换连接并执行当前语句",
+        "icon": "$(server-environment)"
+      },
+      {
+        "command": "huiceSql.openSettings",
+        "title": "慧查 SQL: 打开插件设置"
+      },
+      {
+        "command": "huiceSql.copyMcpConfig",
+        "title": "Huice SQL: Copy MCP Connection Config"
+      },
+      {
+        "command": "huiceSql.showMcpConnection",
+        "title": "Huice SQL: Show MCP Connection Guide"
+      },
+      {
+        "command": "huiceSql.rerunLastQuery",
+        "title": "慧查 SQL: 重新执行上次查询",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "huiceSql.runActiveEditor",
+          "when": "editorLangId == sql",
+          "group": "navigation@1"
+        },
+        {
+          "command": "huiceSql.runSelection",
+          "when": "editorLangId == sql && editorHasSelection",
+          "group": "navigation@2"
+        },
+        {
+          "command": "huiceSql.selectConnection",
+          "when": "editorLangId == sql",
+          "group": "navigation@3"
+        },
+        {
+          "command": "huiceSql.resolveTenantFromSelection",
+          "when": "editorHasSelection",
+          "group": "navigation@4"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "huiceSql.runActiveEditor",
+          "when": "editorLangId == sql",
+          "group": "navigation@1"
+        },
+        {
+          "command": "huiceSql.runSelection",
+          "when": "editorLangId == sql && editorHasSelection",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "慧查 SQL Runner",
+      "properties": {
+        "huiceSql.baseUrl": {
+          "type": "string",
+          "default": "https://hjy-admin.huice.com",
+          "description": "慧查经营后台的根地址。"
+        },
+        "huiceSql.emailDomain": {
+          "type": "string",
+          "default": "@huice.com",
+          "description": "输入邮箱不含 @ 时自动补上的公司邮箱后缀。"
+        },
+        "huiceSql.sendEmailPath": {
+          "type": "string",
+          "default": "/api/rest/sendEmil",
+          "description": "发送邮箱验证码的接口路径。"
+        },
+        "huiceSql.loginPath": {
+          "type": "string",
+          "default": "/api/rest/loginNew",
+          "description": "邮箱验证码登录接口路径。"
+        },
+        "huiceSql.logoutPath": {
+          "type": "string",
+          "default": "/api/rest/loginout",
+          "description": "退出登录接口路径。"
+        },
+        "huiceSql.queryPath": {
+          "type": "string",
+          "default": "/api/huicha/executeSql",
+          "description": "SQL 查询接口路径。"
+        },
+        "huiceSql.defaultDataSource": {
+          "type": "string",
+          "default": "doris7_read",
+          "description": "Default data source. You may enter any real data source ID returned by the backend."
+        },
+        "huiceSql.defaultDatabase": {
+          "type": "string",
+          "default": "hjy_dw",
+          "description": "查询面板默认数据库。",
+          "enum": [
+            "hjy_dw",
+            "hjy"
+          ],
+          "enumDescriptions": [
+            "慧查经营数仓库",
+            "慧查经营业务库"
+          ]
+        },
+        "huiceSql.runTimeOut": {
+          "type": "integer",
+          "default": 60,
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "后端 SQL 查询超时时间（秒）。"
+        },
+        "huiceSql.sqlCheck": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否把 sqlCheck=true 发送给后端；本地仍只允许 SELECT/WITH。"
+        },
+        "huiceSql.extraPayload": {
+          "type": "object",
+          "default": {},
+          "description": "每次查询额外发送的 JSON 字段；核心字段由插件覆盖。",
+          "additionalProperties": true
+        },
+        "huiceSql.requestHeaders": {
+          "type": "object",
+          "default": {},
+          "description": "额外 HTTP 请求头；请勿把密码或验证码写入设置。",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "huiceSql.requestTimeoutMs": {
+          "type": "integer",
+          "default": 180000,
+          "minimum": 5000,
+          "maximum": 600000,
+          "description": "HTTP 请求超时时间（毫秒）。"
+        },
+        "huiceSql.enableCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否在 SQL 编辑器中显示“执行 / 选择连接” CodeLens。"
+        },
+        "huiceSql.mcpHttpHost": {
+          "type": "string",
+          "default": "127.0.0.1",
+          "description": "Local MCP HTTP listen address. Keep the default 127.0.0.1 for loopback-only access."
+        },
+        "huiceSql.mcpHttpPort": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Local MCP HTTP port. Set 0 to automatically choose an available port."
+        },
+        "huiceSql.mcpHttpPath": {
+          "type": "string",
+          "default": "/mcp",
+          "description": "MCP Streamable HTTP endpoint path."
+        },
+        "huiceSql.getDataSourcePath": {
+          "type": "string",
+          "default": "/api/huicha/getDataSource",
+          "description": "Backend API path used to fetch real Huice data source IDs."
+        },
+        "huiceSql.getDatabasePath": {
+          "type": "string",
+          "default": "/api/huicha/getDatabase",
+          "description": "Backend API path used to fetch databases for the selected data source."
+        },
+        "huiceSql.fallbackDataSources": {
+          "type": "array",
+          "default": [
+            "doris_read",
+            "doris2_read",
+            "doris3_read",
+            "doris4_read",
+            "doris5_read",
+            "doris6_read",
+            "doris7_read",
+            "doris8_read"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Fallback Doris data source list used before login or when metadata loading fails. MySQL is loaded from the backend and is not generated by naming rules."
+        },
+        "huiceSql.getTenantPath": {
+          "type": "string",
+          "default": "/api/tenant/getTenantNameAndId",
+          "description": "网页端租户名称/ID查询接口。"
+        },
+        "huiceSql.getTenantSourcePath": {
+          "type": "string",
+          "default": "/api/huicha/getTenantSource",
+          "description": "根据租户ID获取所属数据源或集群的接口。"
+        },
+        "huiceSql.aiModels": {
+          "type": "array",
+          "default": [],
+          "description": "Custom AI models for query-result analysis. Empty by default; each entry should be OpenAI-compatible Chat Completions.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable local model id."
+              },
+              "label": {
+                "type": "string",
+                "description": "Display name shown in the result panel."
+              },
+              "baseUrl": {
+                "type": "string",
+                "description": "Chat Completions endpoint URL, e.g. https://api.example.com/v1/chat/completions. If /chat/completions is omitted, it is appended automatically."
+              },
+              "apiKey": {
+                "type": "string",
+                "description": "Optional API key. Stored in VS Code settings; do not commit workspace settings containing secrets."
+              },
+              "model": {
+                "type": "string",
+                "description": "Provider model name."
+              },
+              "headers": {
+                "type": "object",
+                "default": {},
+                "additionalProperties": true,
+                "description": "Optional extra HTTP headers."
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "baseUrl",
+              "model"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "huiceSql.aiRequestTimeoutMs": {
+          "type": "integer",
+          "default": 120000,
+          "minimum": 5000,
+          "maximum": 600000,
+          "description": "Timeout for custom AI model requests in milliseconds."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "huiceSql",
+          "title": "慧查 SQL",
+          "icon": "media/huice-sql.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "huiceSqlResults",
+          "title": "慧查 SQL",
+          "icon": "media/huice-sql.svg"
+        }
+      ]
+    },
+    "views": {
+      "huiceSql": [
+        {
+          "id": "huiceSql.sidebarView",
+          "name": "登录与执行",
+          "type": "webview"
+        }
+      ],
+      "huiceSqlResults": [
+        {
+          "id": "huiceSql.resultsView",
+          "name": "查询结果",
+          "type": "webview"
+        }
+      ]
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "local.huice-sql-runner.mcp",
+        "label": "Huice SQL MCP"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "huiceSql.runActiveEditor",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorLangId == sql"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/extension.js && node --check src/httpClient.js && node --check src/metadata.js && node --check src/responseParser.js && node --check src/sqlGuard.js && node --check src/tenantResolver.js && node --check src/mcpProtocol.js && node --check src/mcpBridge.js && node --check src/mcpHttpServer.js && node --check src/mcpServer.js && node --check src/mcpService.js"
+  }
+}

@@ -1,0 +1,9 @@
+﻿.gitignore
+.vscode/**
+test/**
+*.log
+*.map
+*.vsix
+frontend-scripts/**
+.rollback*/**
+_vsix*/**

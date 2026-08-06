@@ -1,0 +1,16 @@
+# Generated / auxiliary artifacts (see AGENTS.md)
+node_modules/
+*.vsix
+.rollback-*/
+_vsix_extracted_*/
+work/
+hjy-data-query.zip
+__pycache__/
+*.pyc
+.vscode/
+*.log
+*.map
+
+# Sensitive credentials - never commit
+credentials.json
+**/credentials.json
