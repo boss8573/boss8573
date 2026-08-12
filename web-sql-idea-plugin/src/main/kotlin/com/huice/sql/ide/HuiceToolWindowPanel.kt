@@ -25,6 +25,7 @@ import javax.swing.table.DefaultTableModel
 
 class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()) {
     private val service = HuiceProjectService.getInstance(project)
+    private var syncingUi = false
 
     private val emailField = JTextField(24)
     private val codeField = JPasswordField(12)
@@ -201,6 +202,7 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
             )
         }
         dataSourceCombo.addActionListener {
+            if (syncingUi) return@addActionListener
             val selected = dataSourceCombo.selectedItem as? String
             if (selected != null && selected != service.getCurrentConnection().dataSource) {
                 service.refreshDatabasesSilently(selected)
@@ -213,6 +215,7 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
             }
         }
         databaseCombo.addActionListener {
+            if (syncingUi) return@addActionListener
             val database = databaseCombo.selectedItem as? String
             val dataSource = dataSourceCombo.selectedItem as? String
             if (database != null && dataSource != null) {
@@ -227,8 +230,13 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
                     if (resolution != null) {
                         loginStatus.text = "已切换租户: ${resolution.tenantId}"
                         SwingUtilities.invokeLater {
-                            dataSourceCombo.selectedItem = service.getCurrentConnection().dataSource
-                            databaseCombo.selectedItem = service.getCurrentConnection().database
+                            syncingUi = true
+                            try {
+                                dataSourceCombo.selectedItem = service.getCurrentConnection().dataSource
+                                databaseCombo.selectedItem = service.getCurrentConnection().database
+                            } finally {
+                                syncingUi = false
+                            }
                         }
                     }
                 },
@@ -273,28 +281,52 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
         if (savedEmail.isNotBlank()) emailField.text = savedEmail
     }
 
-    fun setConnectionOptions(dataSources: List<String>, databases: List<String>) {
+    fun setConnectionOptions(dataSources: List<String>, databases: List<String>, currentDataSource: String, currentDatabase: String) {
         SwingUtilities.invokeLater {
-            val currentDataSource = dataSourceCombo.selectedItem as? String
-            if (currentDataSource == null || dataSources.none { it == currentDataSource }) {
-                dataSourceCombo.removeAllItems()
-                dataSources.forEach { dataSourceCombo.addItem(it) }
-            } else {
-                dataSources.forEach { if (dataSourceCombo.getItemAt(dataSourceCombo.itemCount - 1) == null) dataSourceCombo.addItem(it) }
-            }
-            val currentDatabase = databaseCombo.selectedItem as? String
-            if (currentDatabase == null || databases.none { it == currentDatabase }) {
-                databaseCombo.removeAllItems()
-                databases.forEach { databaseCombo.addItem(it) }
+            syncingUi = true
+            try {
+                val sourceOptions = if (currentDataSource.isBlank() || currentDataSource in dataSources) {
+                    dataSources
+                } else {
+                    listOf(currentDataSource) + dataSources.filter { it != currentDataSource }
+                }
+                val existingSources = (0 until dataSourceCombo.itemCount).map { dataSourceCombo.getItemAt(it) as? String }
+                if (existingSources != sourceOptions) {
+                    dataSourceCombo.removeAllItems()
+                    sourceOptions.forEach { dataSourceCombo.addItem(it) }
+                }
+                val databaseOptions = if (currentDatabase.isBlank() || currentDatabase in databases) {
+                    databases
+                } else {
+                    listOf(currentDatabase) + databases.filter { it != currentDatabase }
+                }
+                val existingDatabases = (0 until databaseCombo.itemCount).map { databaseCombo.getItemAt(it) as? String }
+                if (existingDatabases != databaseOptions) {
+                    databaseCombo.removeAllItems()
+                    databaseOptions.forEach { databaseCombo.addItem(it) }
+                }
+            } finally {
+                syncingUi = false
             }
         }
     }
 
     fun setConnection(dataSource: String, database: String, runTimeOut: Int) {
         SwingUtilities.invokeLater {
-            dataSourceCombo.selectedItem = dataSource
-            databaseCombo.selectedItem = database
-            timeoutField.text = runTimeOut.toString()
+            syncingUi = true
+            try {
+                if (dataSource.isNotBlank() && (0 until dataSourceCombo.itemCount).none { dataSourceCombo.getItemAt(it) == dataSource }) {
+                    dataSourceCombo.addItem(dataSource)
+                }
+                dataSourceCombo.selectedItem = dataSource
+                if (database.isNotBlank() && (0 until databaseCombo.itemCount).none { databaseCombo.getItemAt(it) == database }) {
+                    databaseCombo.addItem(database)
+                }
+                databaseCombo.selectedItem = database
+                timeoutField.text = runTimeOut.toString()
+            } finally {
+                syncingUi = false
+            }
         }
     }
 

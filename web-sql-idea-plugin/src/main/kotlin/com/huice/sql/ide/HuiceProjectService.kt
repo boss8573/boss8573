@@ -3,6 +3,7 @@ package com.huice.sql.ide
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.huice.sql.core.ApiOptions
+import com.huice.sql.core.ConnectionPolicy
 import com.huice.sql.core.HttpRequestError
 import com.huice.sql.core.HuiceApiClient
 import com.huice.sql.core.JsonUtils
@@ -118,7 +119,9 @@ class HuiceProjectService(private val project: Project) {
         SwingUtilities.invokeLater {
             target.setConnectionOptions(
                 dataSourceOptions.map { it.value },
-                databasesForDataSource(currentConnection.dataSource)
+                databasesForDataSource(currentConnection.dataSource),
+                currentConnection.dataSource,
+                currentConnection.database
             )
             target.setConnection(currentConnection.dataSource, currentConnection.database, currentConnection.runTimeOut)
             target.setLoginState(client?.isAuthenticated() == true, client?.getEmail() ?: "")
@@ -206,10 +209,10 @@ class HuiceProjectService(private val project: Project) {
     fun normalizeConnection(input: ConnectionSettings): ConnectionSettings {
         val available = if (dataSourceOptions.isNotEmpty()) dataSourceOptions.map { it.value } else Metadata.defaultFallbackDataSources
         val defaultDataSource = "doris7_read".takeIf { it in available } ?: available.firstOrNull() ?: "doris7_read"
-        val dataSource = input.dataSource.trim().takeIf { it in available } ?: defaultDataSource
+        val dataSource = ConnectionPolicy.resolveDataSource(input.dataSource, defaultDataSource)
         val databases = databasesForDataSource(dataSource)
         val defaultDatabase = "hjy_dw".takeIf { it in databases } ?: databases.firstOrNull() ?: "hjy"
-        val database = input.database.trim().takeIf { it in databases } ?: defaultDatabase
+        val database = ConnectionPolicy.resolveDatabase(input.database, databases, defaultDatabase)
         return ConnectionSettings(
             dataSource = dataSource,
             database = database,

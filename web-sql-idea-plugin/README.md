@@ -9,6 +9,7 @@ JetBrains IntelliJ IDEA plugin version of `web-sql-vscode-extension`. It keeps t
   - Login: `POST /api/rest/loginNew`, body `{ "userName": "name@huice.com", "code": "..." }`
 - Read-only SQL validation before every request: only one `SELECT`, `WITH ... SELECT`, `DESC`, `DESCRIBE`, or `SHOW CREATE TABLE` statement is allowed.
 - Tool window: `Huice SQL` on the right side, with login, connection, SQL editor, result table, and MCP connection controls.
+- The selected data source and database are preserved across metadata refreshes; the plugin does not silently reset the connection when the backend list changes.
 - Result parsing reuses the same normalization rules as the VS Code extension (array-with-header, object rows, `data[0].results` envelope, etc.).
 - Local Streamable HTTP MCP server with a persistent bearer token. The token is either the configured fixed token or an auto-generated token persisted in the plugin state file `huiceSql.xml`.
 
@@ -51,7 +52,7 @@ MCP does not provide login. Log in through the tool window first.
 gradle buildPlugin
 ```
 
-The installable zip is written to `build/distributions/huice-sql-runner-idea-1.2.0.zip`.
+The installable zip is written to `build/distributions/huice-sql-runner-idea-1.2.1.zip`.
 
 ## Limitations
 
