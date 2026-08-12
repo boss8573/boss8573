@@ -4,6 +4,7 @@ node_modules/
 .rollback-*/
 _vsix_extracted_*/
 work/
+.tools/
 hjy-data-query.zip
 __pycache__/
 *.pyc

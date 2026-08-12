@@ -1,0 +1,38 @@
+<idea-plugin>
+    <id>com.huice.sql.runner</id>
+    <name>Huice SQL Runner</name>
+    <vendor>local</vendor>
+
+    <description><![CDATA[
+    Huice SQL Runner for IntelliJ IDEA.
+    <ul>
+      <li>Email verification login to the Huice backend</li>
+      <li>Local read-only SQL guard: SELECT / WITH / DESC / DESCRIBE / SHOW CREATE TABLE</li>
+      <li>Tool window query runner with result table</li>
+      <li>Local Streamable HTTP MCP server with a persistent bearer token</li>
+    </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="com.huice.sql.ide.HuiceSqlState"/>
+        <projectService serviceImplementation="com.huice.sql.ide.HuiceProjectService"/>
+        <toolWindow id="Huice SQL" anchor="right"
+                    factoryClass="com.huice.sql.ide.HuiceToolWindowFactory"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="com.huice.sql.ide.HuiceProjectListener"
+                  topic="com.intellij.openapi.project.ProjectManagerListener"/>
+    </projectListeners>
+
+    <actions>
+        <action id="com.huice.sql.RunHuiceSqlAction"
+                class="com.huice.sql.ide.RunHuiceSqlAction"
+                text="Huice SQL: Run Read-Only Query"
+                description="Run the selected or current read-only SQL through Huice SQL Runner">
+            <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+        </action>
+    </actions>
+</idea-plugin>
