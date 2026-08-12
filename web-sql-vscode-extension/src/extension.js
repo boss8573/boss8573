@@ -27,6 +27,7 @@ const {
 } = require("./tenantResolver");
 const { HuiceMcpService, NOT_LOGGED_IN_MESSAGE } = require("./mcpService");
 const { createToolError } = require("./mcpProtocol");
+const { resolveMcpAuthToken } = require("./mcpAuth");
 
 const SIDEBAR_VIEW_ID = "huiceSql.sidebarView";
 const RESULTS_VIEW_ID = "huiceSql.resultsView";
@@ -74,6 +75,7 @@ function getSettings() {
     mcpHttpHost: config.get("mcpHttpHost", "127.0.0.1"),
     mcpHttpPort: config.get("mcpHttpPort", 0),
     mcpHttpPath: config.get("mcpHttpPath", "/mcp"),
+    mcpAuthToken: config.get("mcpAuthToken", ""),
     aiModels: config.get("aiModels", []),
     aiRequestTimeoutMs: config.get("aiRequestTimeoutMs", 120000)
   };
@@ -924,7 +926,7 @@ async function copyMcpConfigCommand(format = "mcpServers") {
       : normalizedFormat === "stdio"
         ? "legacy stdio mcpServers"
         : "HTTP mcpServers";
-  const notice = `Copied ${label} MCP connection config. Re-copy it after VS Code or the extension restarts; tools return NOT_LOGGED_IN before login.`;
+  const notice = `Copied ${label} MCP connection config. The bearer token is persistent; re-copy only if the URL port changes (set huiceSql.mcpHttpPort to a fixed port to keep it stable). Tools return NOT_LOGGED_IN before login.`;
   vscode.window.showInformationMessage(notice);
   sidebarProvider?.post(getSidebarState({ notice }));
   return true;
@@ -1773,6 +1775,16 @@ async function activate(context) {
   resultsProvider = new HuiceResultsProvider();
   const codeLensProvider = new HuiceSqlCodeLensProvider();
 
+  let mcpAuthToken;
+  try {
+    mcpAuthToken = await resolveMcpAuthToken({
+      secretStorage: context.secrets,
+      configuredToken: getSettings().mcpAuthToken
+    });
+  } catch (error) {
+    outputChannel?.appendLine(`[mcp] Failed to resolve persistent auth token; using a random token for this session: ${error.stack || error.message || error}`);
+  }
+
   mcpService = new HuiceMcpService({
     vscode,
     extensionPath: context.extensionPath,
@@ -1782,6 +1794,7 @@ async function activate(context) {
     httpHost: getSettings().mcpHttpHost,
     httpPort: getSettings().mcpHttpPort,
     httpPath: getSettings().mcpHttpPath,
+    authToken: mcpAuthToken,
     logger: (message) => outputChannel?.appendLine(`[mcp] ${message}`)
   });
   try {

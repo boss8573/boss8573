@@ -19,6 +19,7 @@ class HuiceMcpService {
     httpHost = "127.0.0.1",
     httpPort = 0,
     httpPath = "/mcp",
+    authToken,
     logger
   } = {}) {
     if (!vscode) throw new TypeError("vscode is required");
@@ -39,6 +40,7 @@ class HuiceMcpService {
       host: httpHost,
       port: httpPort,
       path: httpPath,
+      token: authToken,
       logger: (message) => this.logger(message)
     });
     this.definition = undefined;
@@ -141,7 +143,8 @@ class HuiceMcpService {
       "Notes:",
       "- Keep VS Code and the Huice SQL extension running while using MCP.",
       "- This is a local loopback server. It listens on 127.0.0.1 and is not a public internet service.",
-      "- Re-copy the HTTP config after VS Code or the extension restarts because the port/token may change.",
+      "- The bearer token is persistent. Set huiceSql.mcpAuthToken to a fixed token or let the extension generate and store one in VS Code SecretStorage.",
+      "- Set huiceSql.mcpHttpPort to a fixed port to keep the URL stable across restarts; port 0 may choose a new port each start.",
       "- MCP does not provide login. Before email login in the sidebar, tool calls return NOT_LOGGED_IN.",
       "- Do not use the Trae/VS Code executable as the command. HTTP clients do not start a local JavaScript process, so paths containing spaces are no longer a problem.",
       "- The extension does not add an outer LIMIT; MCP has no client-side row-limit parameter, and backend-side limits still apply.",

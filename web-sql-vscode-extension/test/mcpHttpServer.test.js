@@ -107,3 +107,32 @@ test("HTTP MCP server supports legacy SSE endpoint handoff", async (t) => {
   assert.match(text, /sessionId=/);
   controller.abort();
 });
+
+test("HTTP MCP server uses an explicit persistent bearer token", async (t) => {
+  const server = new McpHttpServer({
+    callTool: async () => ({ ok: true }),
+    token: "persistent-test-token"
+  });
+  await server.start();
+  t.after(() => server.stop());
+
+  const info = server.connectionInfo();
+  assert.equal(info.token, "persistent-test-token");
+  assert.equal(info.authorization, "Bearer persistent-test-token");
+
+  const wrong = await postJson(info.url, { Authorization: "Bearer wrong-token" }, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {}
+  });
+  assert.equal(wrong.response.status, 401);
+
+  const ok = await postJson(info.url, { Authorization: info.authorization }, {
+    jsonrpc: "2.0",
+    id: 2,
+    method: "initialize",
+    params: {}
+  });
+  assert.equal(ok.response.status, 200);
+});

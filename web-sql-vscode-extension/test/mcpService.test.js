@@ -122,6 +122,7 @@ test("MCP service exposes copyable client connection configs", async (t) => {
     vscode,
     extensionPath: "C:\\extension",
     version: "9.9.9",
+    authToken: "persistent-test-token",
     isAuthenticated: () => false,
     handleRequest: async () => ({})
   });
@@ -134,6 +135,8 @@ test("MCP service exposes copyable client connection configs", async (t) => {
   const generic = service.getClientConfig();
   assert.match(generic.mcpServers["huice-sql-runner"].url, /^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
   assert.equal(generic.mcpServers["huice-sql-runner"].headers.Authorization, `Bearer ${service.httpServer.token}`);
+  assert.equal(service.httpServer.token, "persistent-test-token");
+  assert.equal(generic.mcpServers["huice-sql-runner"].headers.Authorization, "Bearer persistent-test-token");
 
   const vscodeConfig = service.getClientConfig("vscode");
   assert.equal(vscodeConfig.servers["huice-sql-runner"].type, "http");

@@ -2,7 +2,7 @@
   "name": "huice-sql-runner",
   "displayName": "慧查 SQL Runner",
   "description": "Huice email-login SQL runner for read-only SELECT/WITH queries; sends validated SQL to the backend without adding an outer row limit.",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "publisher": "local",
   "license": "MIT",
   "engines": {
@@ -228,6 +228,11 @@
           "default": "/mcp",
           "description": "MCP Streamable HTTP endpoint path."
         },
+        "huiceSql.mcpAuthToken": {
+          "type": "string",
+          "default": "",
+          "description": "Optional fixed MCP HTTP bearer token. Leave empty to let the extension generate and persist one in VS Code SecretStorage. Do not commit workspace settings containing this value."
+        },
         "huiceSql.getDataSourcePath": {
           "type": "string",
           "default": "/api/huicha/getDataSource",
@@ -366,6 +371,6 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/extension.js && node --check src/httpClient.js && node --check src/metadata.js && node --check src/responseParser.js && node --check src/sqlGuard.js && node --check src/tenantResolver.js && node --check src/mcpProtocol.js && node --check src/mcpBridge.js && node --check src/mcpHttpServer.js && node --check src/mcpServer.js && node --check src/mcpService.js"
+    "check": "node --check src/extension.js && node --check src/httpClient.js && node --check src/metadata.js && node --check src/responseParser.js && node --check src/sqlGuard.js && node --check src/tenantResolver.js && node --check src/mcpAuth.js && node --check src/mcpProtocol.js && node --check src/mcpBridge.js && node --check src/mcpHttpServer.js && node --check src/mcpServer.js && node --check src/mcpService.js"
   }
 }

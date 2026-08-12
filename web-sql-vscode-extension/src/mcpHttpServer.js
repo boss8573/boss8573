@@ -398,5 +398,6 @@ module.exports = {
   DEFAULT_PATH,
   McpHttpServer,
   getBearerToken,
+  makeToken,
   normalizePath
 };
