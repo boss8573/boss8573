@@ -1,5 +1,6 @@
 package com.huice.sql.ide
 
+import com.huice.sql.core.TenantResolution
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
@@ -38,6 +39,7 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
     private val databaseCombo = JComboBox<String>()
     private val timeoutField = JTextField("60", 6)
     private val tenantField = JTextField(22)
+    private val tenantDetailLabel = JLabel(" ")
     private val resolveTenantButton = JButton("切换租户")
 
     private val sqlEditor = JBTextArea(8, 60)
@@ -124,6 +126,12 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
         form.add(JLabel("输入租户名称/ID 后点击切换"), gbc)
         gbc.gridwidth = 1
 
+        gbc.gridx = 0
+        gbc.gridy = 6
+        gbc.gridwidth = 4
+        form.add(tenantDetailLabel, gbc)
+        gbc.gridwidth = 1
+
         val sqlPanel = JPanel(BorderLayout())
         sqlPanel.add(JLabel("SQL（只读 SELECT / WITH / DESC / SHOW CREATE TABLE）"), BorderLayout.NORTH)
         sqlPanel.add(JBScrollPane(sqlEditor), BorderLayout.CENTER)
@@ -203,14 +211,25 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
         }
         dataSourceCombo.addActionListener {
             if (syncingUi) return@addActionListener
-            val selected = dataSourceCombo.selectedItem as? String
-            if (selected != null && selected != service.getCurrentConnection().dataSource) {
-                service.refreshDatabasesSilently(selected)
-                SwingUtilities.invokeLater {
-                    val databases = service.databasesForDataSource(selected)
-                    databaseCombo.removeAllItems()
-                    databases.forEach { databaseCombo.addItem(it) }
-                    service.saveConnection(service.getCurrentConnection().copy(dataSource = selected, database = databases.firstOrNull() ?: "hjy"))
+            val selected = dataSourceCombo.selectedItem as? String ?: return@addActionListener
+            if (selected == service.getCurrentConnection().dataSource) return@addActionListener
+            ApplicationManager.getApplication().executeOnPooledThread {
+                try {
+                    service.refreshDatabasesSilently(selected)
+                } finally {
+                    SwingUtilities.invokeLater {
+                        val databases = service.databasesForDataSource(selected)
+                        if (!syncingUi) {
+                            syncingUi = true
+                            try {
+                                databaseCombo.removeAllItems()
+                                databases.forEach { databaseCombo.addItem(it) }
+                            } finally {
+                                syncingUi = false
+                            }
+                        }
+                        service.saveConnection(service.getCurrentConnection().copy(dataSource = selected, database = databases.firstOrNull() ?: "hjy"))
+                    }
                 }
             }
         }
@@ -339,6 +358,18 @@ class HuiceToolWindowPanel(private val project: Project) : JPanel(BorderLayout()
             runButton.isEnabled = authenticated
             resolveTenantButton.isEnabled = authenticated
             if (authenticated) PropertiesComponent.getInstance(project).setValue("huiceSql.email", email)
+        }
+    }
+
+    fun setTenant(tenant: TenantResolution) {
+        SwingUtilities.invokeLater {
+            val parts = mutableListOf<String>()
+            if (tenant.tenantId.isNotBlank()) parts += "租户 ID: ${tenant.tenantId}"
+            if (tenant.label.isNotBlank() && tenant.label != tenant.tenantId) parts += "名称: ${tenant.label}"
+            if (tenant.source.isNotBlank()) parts += "集群: ${tenant.source}"
+            if (tenant.dataSource.isNotBlank()) parts += "数据源: ${tenant.dataSource}"
+            if (tenant.database.isNotBlank()) parts += "数据库: ${tenant.database}"
+            tenantDetailLabel.text = parts.joinToString("  ").ifBlank { " " }
         }
     }
 

@@ -84,4 +84,21 @@ class TenantResolverTest {
         assertTrue(values.contains("doris7_read"))
         assertTrue(values.contains("doris 7"))
     }
+
+    @Test
+    fun `tenant resolution carries connection detail fields`() {
+        val resolution = TenantResolution(
+            tenantId = "123",
+            label = "Alpha",
+            matches = emptyList(),
+            input = "Alpha",
+            source = "doris7 cluster",
+            dataSource = "doris7_read",
+            database = "hjy_dw"
+        )
+        assertEquals("Alpha", resolution.input)
+        assertEquals("doris7 cluster", resolution.source)
+        assertEquals("doris7_read", resolution.dataSource)
+        assertEquals("hjy_dw", resolution.database)
+    }
 }

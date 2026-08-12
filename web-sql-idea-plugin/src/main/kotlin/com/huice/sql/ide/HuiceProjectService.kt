@@ -19,10 +19,12 @@ import com.huice.sql.core.SqlGuard
 import com.huice.sql.core.SqlValidationError
 import com.huice.sql.core.TenantResolution
 import com.huice.sql.core.TenantResolver
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ide.util.PropertiesComponent
 import javax.swing.SwingUtilities
 
@@ -57,6 +59,8 @@ class HuiceProjectService(private val project: Project) {
         Metadata.defaultFallbackDataSources.map { com.huice.sql.core.DataSourceOption(it, it) }
     private val databaseOptionsCache = mutableMapOf<String, List<String>>()
     private var panel: HuiceToolWindowPanel? = null
+    private var resultsPanel: HuiceResultsWindowPanel? = null
+    private var pendingError: Pair<String, String?>? = null
     private var started = false
     private var lastQuery: QueryRunResult? = null
 
@@ -113,6 +117,25 @@ class HuiceProjectService(private val project: Project) {
         }
     }
 
+    fun setResultsPanel(panel: HuiceResultsWindowPanel) {
+        synchronized(lock) {
+            this.resultsPanel = panel
+        }
+        val last = synchronized(lock) { lastQuery }
+        val error = synchronized(lock) { pendingError }
+        if (last != null) {
+            panel.setResult(last)
+        } else if (error != null) {
+            panel.setError(error.first, error.second)
+        }
+    }
+
+    fun showResultsToolWindow() {
+        ApplicationManager.getApplication().invokeLater {
+            ToolWindowManager.getInstance(project).getToolWindow(HuiceResultsWindowFactory.ID)?.show()
+        }
+    }
+
     private fun updatePanelState() {
         val target = panel ?: return
         val client = apiClient
@@ -125,6 +148,7 @@ class HuiceProjectService(private val project: Project) {
             )
             target.setConnection(currentConnection.dataSource, currentConnection.database, currentConnection.runTimeOut)
             target.setLoginState(client?.isAuthenticated() == true, client?.getEmail() ?: "")
+            target.setTenant(currentTenant)
             mcpServer?.connectionInfo()?.let { target.setMcpInfo(it.url, it.authorization) }
         }
     }
@@ -229,6 +253,8 @@ class HuiceProjectService(private val project: Project) {
 
     fun getCurrentConnection(): ConnectionSettings = synchronized(lock) { currentConnection.copy() }
 
+    fun getCurrentTenant(): TenantResolution = synchronized(lock) { currentTenant.copy() }
+
     fun resolveTenantConnection(inputText: String): TenantResolution {
         val client = requireAuthenticated()
         val tenantInput = inputText.trim()
@@ -267,9 +293,15 @@ class HuiceProjectService(private val project: Project) {
             else -> databases.firstOrNull() ?: ""
         }
         if (database.isEmpty()) throw IllegalArgumentException("数据源 $source 没有可用数据库。")
-        saveConnection(ConnectionSettings(dataSource = source, database = database, runTimeOut = currentConnection.runTimeOut, sqlCheck = currentConnection.sqlCheck))
-        currentTenant = resolution.copy(tenantId = tenantId)
+        currentTenant = resolution.copy(
+            input = tenantInput,
+            tenantId = tenantId,
+            source = sourceInfo.dataSourceCandidate,
+            dataSource = source,
+            database = database
+        )
         persistTenant()
+        saveConnection(ConnectionSettings(dataSource = source, database = database, runTimeOut = currentConnection.runTimeOut, sqlCheck = currentConnection.sqlCheck))
         return currentTenant
     }
 
@@ -349,6 +381,7 @@ class HuiceProjectService(private val project: Project) {
                 extraPayload = null
             )
         } catch (error: SqlValidationError) {
+            notifyResultError(error.message ?: "SQL validation failed.", sql)
             throw IllegalArgumentException(error.message)
         }
         saveConnection(normalized)
@@ -367,12 +400,33 @@ class HuiceProjectService(private val project: Project) {
                 connection = normalized,
                 rawBody = parsed.raw
             )
-            lastQuery = result
-            panel?.setResult(result)
+            storeResult(result)
             return result
         } catch (error: QueryResponseError) {
+            notifyResultError(error.message ?: "Query failed.", sql)
             throw IllegalArgumentException(error.message)
+        } catch (error: Exception) {
+            notifyResultError(error.message ?: error.toString(), sql)
+            throw error
         }
+    }
+
+    private fun storeResult(result: QueryRunResult) {
+        synchronized(lock) {
+            lastQuery = result
+            pendingError = null
+        }
+        panel?.setResult(result)
+        resultsPanel?.setResult(result)
+        showResultsToolWindow()
+    }
+
+    private fun notifyResultError(message: String, sql: String?) {
+        synchronized(lock) {
+            pendingError = message to sql
+        }
+        showResultsToolWindow()
+        resultsPanel?.setError(message, sql)
     }
 
     fun rerunLastQuery(): QueryRunResult? {
@@ -399,6 +453,7 @@ class HuiceProjectService(private val project: Project) {
                     JsonUtils.gson.toJsonTree(mapOf(
                         "tenantId" to resolution.tenantId,
                         "label" to resolution.label,
+                        "source" to resolution.source,
                         "dataSource" to currentConnection.dataSource,
                         "database" to currentConnection.database
                     ))
@@ -483,7 +538,11 @@ class HuiceProjectService(private val project: Project) {
                     currentTenant = TenantResolution(
                         tenantId = JsonUtils.primitiveText(objectValue.get("tenantId")),
                         label = JsonUtils.primitiveText(objectValue.get("label")),
-                        matches = emptyList()
+                        matches = emptyList(),
+                        input = JsonUtils.primitiveText(objectValue.get("input")),
+                        source = JsonUtils.primitiveText(objectValue.get("source")),
+                        dataSource = JsonUtils.primitiveText(objectValue.get("dataSource")),
+                        database = JsonUtils.primitiveText(objectValue.get("database"))
                     )
                 }
             }
@@ -499,8 +558,12 @@ class HuiceProjectService(private val project: Project) {
 
     private fun persistTenant() {
         properties.setValue("huiceSql.tenant", JsonUtils.jsonObject(
+            "input" to currentTenant.input,
             "tenantId" to currentTenant.tenantId,
-            "label" to currentTenant.label
+            "label" to currentTenant.label,
+            "source" to currentTenant.source,
+            "dataSource" to currentTenant.dataSource,
+            "database" to currentTenant.database
         ).toString())
     }
 

@@ -8,7 +8,8 @@
     <ul>
       <li>Email verification login to the Huice backend</li>
       <li>Local read-only SQL guard: SELECT / WITH / DESC / DESCRIBE / SHOW CREATE TABLE</li>
-      <li>Tool window query runner with result table</li>
+      <li>Tool window and bottom results panel with query result table</li>
+      <li>Editor context actions: run current statement, run selected SQL, resolve tenant from selection</li>
       <li>Local Streamable HTTP MCP server with a persistent bearer token</li>
     </ul>
     ]]></description>
@@ -20,6 +21,8 @@
         <projectService serviceImplementation="com.huice.sql.ide.HuiceProjectService"/>
         <toolWindow id="Huice SQL" anchor="right"
                     factoryClass="com.huice.sql.ide.HuiceToolWindowFactory"/>
+        <toolWindow id="Huice SQL Results" anchor="bottom"
+                    factoryClass="com.huice.sql.ide.HuiceResultsWindowFactory"/>
     </extensions>
 
     <projectListeners>
@@ -30,9 +33,23 @@
     <actions>
         <action id="com.huice.sql.RunHuiceSqlAction"
                 class="com.huice.sql.ide.RunHuiceSqlAction"
-                text="Huice SQL: Run Read-Only Query"
-                description="Run the selected or current read-only SQL through Huice SQL Runner">
+                text="Huice SQL: Run Selection / Current Statement"
+                description="Run the selected SQL, or the statement at the caret, through Huice SQL Runner">
             <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+        </action>
+        <action id="com.huice.sql.RunSelectionHuiceSqlAction"
+                class="com.huice.sql.ide.RunSelectionHuiceSqlAction"
+                text="Huice SQL: Run Selected SQL Only"
+                description="Run only the currently selected SQL through Huice SQL Runner">
+            <add-to-group group-id="EditorPopupMenu" anchor="after"
+                          relative-to-action="com.huice.sql.RunHuiceSqlAction"/>
+        </action>
+        <action id="com.huice.sql.ResolveTenantFromSelectionHuiceSqlAction"
+                class="com.huice.sql.ide.ResolveTenantFromSelectionHuiceSqlAction"
+                text="Huice SQL: Find Tenant From Selection and Run Current Statement"
+                description="Find the tenant from the selected text, switch the connection, and run the current statement">
+            <add-to-group group-id="EditorPopupMenu" anchor="after"
+                          relative-to-action="com.huice.sql.RunSelectionHuiceSqlAction"/>
         </action>
     </actions>
 </idea-plugin>

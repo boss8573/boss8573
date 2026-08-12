@@ -8,7 +8,15 @@ import com.huice.sql.core.JsonUtils.parseDeep
 import com.huice.sql.core.JsonUtils.primitiveText
 
 data class TenantOption(val value: String, val label: String)
-data class TenantResolution(val tenantId: String, val label: String, val matches: List<TenantOption>)
+data class TenantResolution(
+    val tenantId: String,
+    val label: String,
+    val matches: List<TenantOption>,
+    val input: String = "",
+    val source: String = "",
+    val dataSource: String = "",
+    val database: String = ""
+)
 data class TenantSourceInfo(val dataSourceCandidate: String, val databaseCandidate: String, val raw: JsonElement?)
 
 object TenantResolver {

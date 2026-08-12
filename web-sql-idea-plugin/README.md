@@ -8,7 +8,9 @@ JetBrains IntelliJ IDEA plugin version of `web-sql-vscode-extension`. It keeps t
   - Send code: `POST /api/rest/sendEmil`, body `{ "userName": "name@huice.com" }`
   - Login: `POST /api/rest/loginNew`, body `{ "userName": "name@huice.com", "code": "..." }`
 - Read-only SQL validation before every request: only one `SELECT`, `WITH ... SELECT`, `DESC`, `DESCRIBE`, or `SHOW CREATE TABLE` statement is allowed.
-- Tool window: `Huice SQL` on the right side, with login, connection, SQL editor, result table, and MCP connection controls.
+- Tool window: `Huice SQL` on the right side, with login, connection, SQL editor, tenant details, result table, and MCP connection controls.
+- Bottom results tool window: `Huice SQL Results` at the bottom shows the same query output as the right-side panel, including row count, elapsed time, data source/database, executed SQL, rerun, and copy SQL.
+- Editor context actions: run the selection or the statement under the caret, run only the selected SQL, or resolve a tenant from the selected text, switch the connection, and run the current statement.
 - The selected data source and database are preserved across metadata refreshes; the plugin does not silently reset the connection when the backend list changes.
 - Result parsing reuses the same normalization rules as the VS Code extension (array-with-header, object rows, `data[0].results` envelope, etc.).
 - Local Streamable HTTP MCP server with a persistent bearer token. The token is either the configured fixed token or an auto-generated token persisted in the plugin state file `huiceSql.xml`.
@@ -52,10 +54,9 @@ MCP does not provide login. Log in through the tool window first.
 gradle buildPlugin
 ```
 
-The installable zip is written to `build/distributions/huice-sql-runner-idea-1.2.1.zip`.
+The installable zip is written to `build/distributions/huice-sql-runner-idea-1.2.2.zip`.
 
 ## Limitations
 
 - This is an initial IDEA port, not a direct conversion of the VSIX package. The CodeLens, webview result grid, and AI analysis panel from the VS Code extension are not yet ported.
-- The editor action executes the selected text or the whole SQL file; it does not yet resolve the statement under the caret.
 - The MCP token is stored as plaintext in the IDE options file `huiceSql.xml`; there is no OS keychain integration.
